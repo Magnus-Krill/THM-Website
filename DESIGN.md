@@ -19,7 +19,7 @@ against its actual surface. Prefer clear labels over terminal-style metadata.
 
 ## Pages
 
-- `/`: clan artwork, a brief introduction, live activity and two route previews.
+- `/`: hero artwork, a daily activity figure, a short history block with the logo and estimated highway figures, and two route previews.
 - `/network/`: clickable map preview, completion dates and the five-wide standard.
 - `/map`: viewport-filling Nether survey with floating route details and controls.
   Clicking a preview opens the same map in a dialog.

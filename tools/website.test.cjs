@@ -19,7 +19,7 @@ test('pages revalidate, versioned assets cache, and live data stays fresh', asyn
   assert.equal(page.status, 200);
   assert.match(page.headers.get('cache-control'), /no-cache, max-age=0/);
   assert.match(page.headers.get('cloudflare-cdn-cache-control'), /max-age=300/);
-  const css = await fetch(origin + '/css/thm.css?v=31');
+  const css = await fetch(origin + '/css/thm.css?v=36');
   assert.match(css.headers.get('cache-control'), /immutable/);
   const unversioned = await fetch(origin + '/css/thm.css');
   assert.doesNotMatch(unversioned.headers.get('cache-control'), /immutable/);

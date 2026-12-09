@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>The Highway Men · Nether highways on 6b6t</title>
     <meta name="description" content="Meet THM, the crew behind the five-wide Nether highways of 6b6t. Explore the network, our members and our achievements." />
-    <meta name="theme-color" content="#f3efe8" />
+    <meta name="theme-color" content="#0d0b0c" />
     <meta name="color-scheme" content="light dark" />
     <link rel="canonical" href="https://highwaymen.cc/" />
     <meta property="og:type" content="website" />
@@ -15,11 +15,11 @@
     <meta property="og:url" content="https://highwaymen.cc/" />
     <meta property="og:image" content="https://highwaymen.cc/images/THM-Banner.webp" />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="preload" href="/fonts/archivo.woff2?v=31" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/archivo.woff2?v=36" as="font" type="font/woff2" crossorigin />
     <link rel="icon" type="image/webp" href="/images/THM2-transparent.webp" />
     <link rel="apple-touch-icon" href="/images/THM2-transparent.webp" />
-    <script>(function(){var t;try{t=localStorage.getItem('thm-theme')}catch(e){}t=t==='dark'?'dark':'light';var r=document.documentElement;r.dataset.theme=t;r.style.colorScheme=t;r.style.background=t==='light'?'#f3efe8':'#0d0b0c'})();</script>
-    <link rel="stylesheet" href="/css/thm.css?v=31" />
+    <script>(function(){var t;try{t=localStorage.getItem('thm-theme')}catch(e){}t=t==='light'?'light':'dark';var r=document.documentElement;r.dataset.theme=t;r.style.colorScheme=t;r.style.background=t==='dark'?'#0d0b0c':'#f3efe8'})();</script>
+    <link rel="stylesheet" href="/css/thm.css?v=36" />
   </head>
   <body>
     <a class="skip-link" href="#content">Skip to content</a>
@@ -33,7 +33,7 @@
         <li><a href="/about/" data-route>Story</a></li>
       </ul>
       <div class="nav-right">
-        <button class="theme-toggle" type="button" aria-label="Switch to dark theme"><span aria-hidden="true">◐</span></button>
+        <button class="theme-toggle" type="button" aria-label="Switch to light theme"><span aria-hidden="true">◐</span></button>
         <a href="https://discord.gg/thm" target="_blank" rel="noopener noreferrer" class="nav-cta">Join Discord <span aria-hidden="true">↗</span></a>
         <button class="nav-burger" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="nav-menu"><span></span><span></span><span></span></button>
       </div>
@@ -49,12 +49,22 @@
       </div>
       <figure class="hero-art"><img src="/players/Kyr0zen/art/THM_banner_2026.webp" data-fullimage="/images/THM-Banner.webp" alt="Six THM members walking together, with their crowned owner at the front" width="1200" height="675" fetchpriority="high" decoding="async" /><figcaption><span>The people behind the roads</span><a href="/players/">Meet THM <span aria-hidden="true">↗</span></a></figcaption></figure>
     </header>
-    <section class="wrap home-stats" aria-label="Clan activity">
-      <div><span class="num" id="stat-discord">—</span><span class="k">Discord members</span></div>
-      <div><span class="num" id="stat-blocks">—</span><span class="k">Blocks placed per day</span></div>
-      <div><span class="num" id="stat-members">—</span><span class="k">Official members</span></div>
-      <p class="stats-time">Activity updated<br /><span id="stats-updated">—</span></p>
+    <section class="wrap home-activity" aria-label="Daily activity">
+      <div><span class="fig-num" id="stat-blocks">—</span><span class="fig-k">Blocks placed per day</span></div>
+      <p class="stats-time">Updated <span id="stats-updated">—</span></p>
     </section>
+    <section class="band home-scale"><div class="wrap scale-inner">
+      <div class="scale-copy">
+        <p class="kicker">By the numbers</p>
+        <h2 class="h2">Founded in 2024 to clear the Nether.</h2>
+        <p>mingailas started The Highway Men to restore the Nether highways on 6b6t. Volizray, xm4nn_, CapyKing10, CaT_345 and others joined to help. The crew works mainly in the Nether, also in the Overworld and the End, and clears about 100,000 blocks a day on average.</p>
+        <p>The next goal is to take one highway all the way to the Nether world border.</p>
+      </div>
+      <dl class="scale-figures">
+        <div><dt class="fig-k">Blocks in the sky logo</dt><dd class="fig-num">33M</dd></div>
+        <div><dt class="fig-k">Estimated highway blocks</dt><dd class="fig-num" id="stat-highway">—</dd></div>
+      </dl>
+    </div></section>
     <section class="band home-discover"><div class="wrap">
       <div class="section-heading"><div><p class="kicker">More than a road</p><h2 class="h2">Built together. Still going.</h2></div><a href="/about/" class="text-link">Our story ↗</a></div>
       <div class="discover-grid">
@@ -88,6 +98,6 @@
         <p class="foot-credit">History and profiles adapted from the <a href="https://6b.wiki/Wiki/The_Highway_Men" target="_blank" rel="noopener noreferrer">6b6t wiki</a> (CC BY).</p>
       </div>
     </footer>
-    <script src="/js/thm.js?v=31" defer></script>
+    <script src="/js/thm.js?v=36" defer></script>
   </body>
 </html>

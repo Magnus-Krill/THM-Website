@@ -48,7 +48,7 @@ app.use((_req, res, next) => {
 function staticHeaders(res, file) {
   if (/\.(?:css|js|woff2)$/.test(file)) {
     const version = new URL(res.req.originalUrl, SITE_ORIGIN).searchParams.get('v');
-    res.set('Cache-Control', version === '31' ? 'public, max-age=31536000, immutable' : 'public, max-age=3600');
+    res.set('Cache-Control', version === '36' ? 'public, max-age=31536000, immutable' : 'public, max-age=3600');
   } else if (/\.html$/.test(file)) {
     res.set('Cache-Control', 'public, no-cache, max-age=0, must-revalidate');
     res.set('Cloudflare-CDN-Cache-Control', 'public, max-age=300, stale-while-revalidate=60');
@@ -193,6 +193,32 @@ app.get('/api/highway-map', async (_req, res) => {
     res.set('Cache-Control', 'no-store');
     res.set('Cloudflare-CDN-Cache-Control', 'no-store');
     res.status(503).json({ error: 'Highway map unavailable' });
+  }
+});
+
+// One distance block is 7 blocks of road; totals cover every dimension, dug and paved.
+const BLOCKS_PER_DISTANCE = 7;
+let highwayTotals;
+app.get('/api/highway-totals', async (_req, res) => {
+  res.set('Cache-Control', 'public, max-age=60, must-revalidate');
+  res.set('Cloudflare-CDN-Cache-Control', 'public, max-age=60');
+  try {
+    if (!highwayTotals || Date.now() - highwayTotals.time > 60_000) {
+      const { parseJsonc } = require('../kitbot/helpers/jsonFiles.cjs');
+      const { mappedHighwayLengths } = require('../kitbot/helpers/highwayGeometry.cjs');
+      const [source, segments] = await Promise.all([
+        readFile(HIGHWAYS_FILE, 'utf8'),
+        readFile(LOOP_PROGRESS_FILE, 'utf8').catch(() => '[]'),
+      ]);
+      const lengths = mappedHighwayLengths(parseJsonc(source), parseJsonc(segments));
+      const distance = Object.values(lengths).flatMap(Object.values).reduce((sum, { total }) => sum + total, 0);
+      highwayTotals = { time: Date.now(), blocks: distance * BLOCKS_PER_DISTANCE };
+    }
+    res.json({ blocks: highwayTotals.blocks });
+  } catch {
+    res.set('Cache-Control', 'no-store');
+    res.set('Cloudflare-CDN-Cache-Control', 'no-store');
+    res.status(503).json({ error: 'Highway totals unavailable' });
   }
 });
 

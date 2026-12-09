@@ -17,6 +17,7 @@
   let prefetching = false;
   let statsReading;
   const format = new Intl.NumberFormat();
+  const compact = new Intl.NumberFormat('en', { notation: 'compact', compactDisplay: 'long', maximumFractionDigits: 2 });
 
   function preference(key, value) {
     try {
@@ -26,7 +27,7 @@
   }
 
   function applyTheme(theme) {
-    const value = theme === 'dark' ? 'dark' : 'light';
+    const value = theme === 'light' ? 'light' : 'dark';
     const root = document.documentElement;
     root.dataset.theme = value;
     root.style.colorScheme = value;
@@ -119,7 +120,7 @@
   }
 
   async function stats(signal) {
-    const discord = document.getElementById('stat-discord');
+    const discord = document.getElementById('stat-blocks');
     if (discord) {
       try {
         if (!statsReading || Date.now() - statsReading.time > 30_000) {
@@ -128,13 +129,22 @@
           statsReading = { data: await response.json(), time: Date.now() };
         }
         if (signal.aborted) return;
-        for (const [id, key] of [['stat-discord', 'discordMembers'], ['stat-blocks', 'dailyBlocks'], ['stat-members', 'noviceMembers']]) {
+        for (const [id, key] of [['stat-blocks', 'dailyBlocks']]) {
           const value = statsReading.data[key];
           if (Number.isFinite(value) && value >= 0) document.getElementById(id).textContent = format.format(value);
         }
         const time = timestamp(statsReading.data.updated);
         if (time) document.getElementById('stats-updated').textContent = time;
       } catch { /* Keep the labelled placeholders. */ }
+    }
+    const highway = document.getElementById('stat-highway');
+    if (highway) {
+      try {
+        const response = await fetch('/api/highway-totals', { cache: 'no-cache', signal });
+        if (!response.ok) throw new Error('Highway totals unavailable');
+        const { blocks } = await response.json();
+        if (!signal.aborted && Number.isFinite(blocks)) highway.textContent = compact.format(blocks);
+      } catch { /* Keep the placeholder. */ }
     }
   }
 
@@ -192,7 +202,7 @@
     function loadMap() {
       loading ??= Promise.all([
         fetch('/api/highway-map', { cache: 'no-cache', signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]) }),
-        loadScript('/js/highway-map.js?v=31')
+        loadScript('/js/highway-map.js?v=36')
       ]).then(([response]) => {
         if (!response.ok) throw new Error('Highway map unavailable');
         return response.json();
@@ -282,7 +292,7 @@
         observer.disconnect();
         try {
           await loadScript('/js/vendor/three-r128.min.js');
-          await loadScript('/js/skin.js?v=31');
+          await loadScript('/js/skin.js?v=36');
           if (!signal.aborted && skin.isConnected) window.thmSkin(skin, signal);
         } catch {
           if (!signal.aborted) skin.closest('.plate')?.querySelector('.skin-hint')?.replaceChildren('Skin preview unavailable');
