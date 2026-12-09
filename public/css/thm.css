@@ -170,7 +170,6 @@ p + p { margin-top: 1em; }
 .atlas-legend li::before { display: inline-block; margin-right: 6px; width: 18px; border-top: 3px solid var(--sample); content: ''; vertical-align: middle; }
 .atlas-legend .atlas-paved { --sample: #9B30FF; }
 .atlas-legend .atlas-dug { --sample: #FFA500; }
-.atlas-legend .atlas-wip::before { border-top: 3px dotted #9B30FF; }
 .atlas-legend .atlas-dug::before, .atlas-legend .atlas-border::before { border-top-style: dashed; }
 .atlas-legend .atlas-landmark { --sample: rgba(0, 255, 100, 0.75); }
 .atlas-legend .atlas-landmark::before { width: 7px; height: 7px; border: 0; border-radius: 50%; background: var(--sample); }

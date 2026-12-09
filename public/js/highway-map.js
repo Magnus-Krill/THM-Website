@@ -11,8 +11,6 @@
   const solid = [];
   const dugDash = [6, 5];
   const borderDash = [6, 4];
-  const progressDash = [2, 4];
-  const progressMarkerThreshold = 12;
   const square = r => [[-r, -r], [r, -r], [r, r], [-r, r], [-r, -r]];
   const diamond = r => [[0, -r], [r, 0], [0, r], [-r, 0], [0, -r]];
   const borders = [
@@ -21,33 +19,78 @@
   ];
 
   function features({ axes, rings, diamonds, points, progress = [] }) {
+    const paving = new Map();
+    for (const [route, side, paved, from, to] of progress) {
+      if (!paved) continue;
+      const key = `${route}:${side}`;
+      if (!paving.has(key)) paving.set(key, []);
+      paving.get(key).push([from, to]);
+    }
+    for (const intervals of paving.values()) intervals.sort((a, b) => a[0] - b[0]);
+
+    function uncovered(route, side, from, to) {
+      const sections = [];
+      for (const [start, end] of paving.get(`${route}:${side}`) ?? []) {
+        if (end <= from) continue;
+        if (start >= to) break;
+        if (start > from) sections.push([from, start]);
+        from = Math.max(from, end);
+      }
+      if (from < to) sections.push([from, to]);
+      return sections;
+    }
+
+    function loopSection(route, side, paved, from, to) {
+      const [type, radiusText] = route.split('-');
+      const r = Number(radiusText), isRing = type === 'ring';
+      const vertices = isRing ? square(r) : diamond(r);
+      const [ax, az] = vertices[side], [bx, bz] = vertices[side + 1];
+      const point = offset => [ax + Math.sign(bx - ax) * offset, az + Math.sign(bz - az) * offset];
+      const spacing = isRing ? r : r / 2;
+      const runsBackward = to % spacing === 0 && from % spacing !== 0;
+      const [startX, startZ] = point(runsBackward ? to : from), [x, z] = point(runsBackward ? from : to);
+      const sideName = (isRing ? ['N', 'E', 'S', 'W'] : ['NE', 'SE', 'SW', 'NW'])[side];
+      return { name: `${isRing ? 'Ring road' : 'Diamond highway'} · ${paved ? '' : 'dug'}${compactDistance(r)} · ${sideName}`,
+        x, z, radius: r, kind: paved ? 'paved' : 'dug', section: true, path: [[startX, startZ], [x, z]],
+        midpoint: [(startX + x) / 2, (startZ + z) / 2], length: Math.hypot(x - startX, z - startZ) };
+    }
+
+    const fullyPaved = new Set([
+      ...rings.filter(([, paved]) => paved).map(([r]) => `ring-${r}`),
+      ...diamonds.filter(([, paved]) => paved).map(([r]) => `diamond-${r}`)
+    ]);
+    function loopFeatures(kind, loops) {
+      const isRing = kind === 'ring';
+      return loops.flatMap(([r, paved]) => {
+        const route = `${kind}-${r}`;
+        if (!paved && fullyPaved.has(route)) return [];
+        const sides = [0, 1, 2, 3];
+        if (!paved && sides.some(side => paving.has(`${route}:${side}`))) {
+          return sides.flatMap(side => uncovered(route, side, 0, isRing ? 2 * r : r)
+            .map(([from, to]) => loopSection(route, side, false, from, to)));
+        }
+        return { name: `${isRing ? 'Ring road' : 'Diamond highway'} · ${paved ? '' : 'dug'}${compactDistance(r)}`,
+          x: r, z: isRing ? -r : 0, radius: r, kind: paved ? 'paved' : 'dug', path: isRing ? square(r) : diamond(r) };
+      });
+    }
+
     return [
-      ...rings.map(([r, paved]) => ({ name: `Ring road · ${paved ? '' : 'dug'}${compactDistance(r)}`, x: r, z: -r, radius: r,
-        kind: paved ? 'paved' : 'dug', path: square(r) })),
-      ...diamonds.map(([r, paved]) => ({ name: `Diamond highway · ${paved ? '' : 'dug'}${compactDistance(r)}`, x: r, z: 0, radius: r,
-        kind: paved ? 'paved' : 'dug', path: diamond(r) })),
-      ...progress.map(([route, side, paved, from, to]) => {
-        const [type, radiusText] = route.split('-');
-        const r = Number(radiusText), isRing = type === 'ring';
-        const vertices = isRing ? square(r) : diamond(r);
-        const [ax, az] = vertices[side], [bx, bz] = vertices[side + 1];
-        const point = offset => [ax + Math.sign(bx - ax) * offset, az + Math.sign(bz - az) * offset];
-        const spacing = isRing ? r : r / 2;
-        const runsBackward = to % spacing === 0 && from % spacing !== 0;
-        const [startX, startZ] = point(runsBackward ? to : from), [x, z] = point(runsBackward ? from : to);
-        const sideName = (isRing ? ['N', 'E', 'S', 'W'] : ['NE', 'SE', 'SW', 'NW'])[side];
-        return { name: `${isRing ? 'Ring road' : 'Diamond highway'} · ${paved ? '' : 'dug'}${compactDistance(r)} · ${sideName} · WIP`,
-          x, z, radius: r, kind: paved ? 'paved' : 'dug', progress: true, path: [[startX, startZ], [x, z]],
-          midpoint: [(startX + x) / 2, (startZ + z) / 2], length: Math.hypot(x - startX, z - startZ) };
+      ...loopFeatures('ring', rings),
+      ...loopFeatures('diamond', diamonds),
+      ...progress.flatMap(([route, side, paved, from, to]) => {
+        if (fullyPaved.has(route)) return [];
+        if (paved) return [loopSection(route, side, true, from, to)];
+        return uncovered(route, side, from, to)
+          .map(([start, end]) => loopSection(route, side, false, start, end));
       }),
       ...axes.flatMap(([name, x, z, dx, dz]) => {
-        const extendsPastPaving = dx !== undefined && (dx !== x || dz !== z);
+        const extendsPastPaving = dx !== undefined && Math.hypot(dx, dz) > Math.hypot(x, z);
         const paved = { name: `${name} highway`, label: extendsPastPaving ? '' : name, x, z, kind: 'paved', path: [[0, 0], [x, z]] };
         if (!extendsPastPaving) return [paved];
         return [paved, { name: `${name} dug extension`, label: name, x: dx, z: dz, kind: 'dug', path: [[x, z], [dx, dz]] }];
       }),
       ...points.map(([name, x, z]) => ({ name, label: name, x, z, kind: 'landmark' }))
-    ];
+    ].sort((a, b) => Number(a.kind === 'paved') - Number(b.kind === 'paved'));
   }
 
   function distance(x, z, ax, az, bx, bz) {
@@ -77,7 +120,6 @@
     const ctx = canvas.getContext('2d', { alpha: false });
     if (!ctx) throw new Error('Canvas unavailable');
     const roads = features(data);
-    const progressRoads = roads.filter(road => road.progress);
     const interactive = canvas.hasAttribute('data-interactive');
     const frame = canvas.closest('.atlas-frame');
     const position = frame?.querySelector('.atlas-position');
@@ -90,7 +132,6 @@
     const scale = () => base * zoom;
     const toX = x => width / 2 + (x - cx) * scale();
     const toY = z => height / 2 + (z - cz) * scale();
-    const showMarker = road => road?.progress && road.length * scale() < progressMarkerThreshold;
     const worldX = x => cx + (x - width / 2) / scale();
     const worldZ = y => cz + (y - height / 2) / scale();
     const clamp = value => Math.min(range, Math.max(-range, value));
@@ -194,21 +235,22 @@
       for (const { path, dash } of borders) strokePath(path, dash);
 
       function stroke(road) {
-        if (!road.path || showMarker(road) || (!road.progress && road.radius * scale() < 2 && road !== selected)) return;
+        if (!road.path || (!road.section && road.radius * scale() < 2 && road !== selected)) return;
         ctx.strokeStyle = colors[road.kind];
         ctx.lineWidth = road === selected ? 4 : road === hovered ? 3 : road.radius ? 1.5 : 2;
-        strokePath(road.path, road.progress ? progressDash : road.kind === 'dug' ? dugDash : solid);
+        strokePath(road.path, road.kind === 'dug' ? dugDash : solid);
       }
 
-      for (const road of roads) if (road !== selected) stroke(road);
-      if (selected) stroke(selected);
+      for (const kind of ['dug', 'paved']) {
+        for (const road of roads) if (road.kind === kind && road !== selected) stroke(road);
+        if (selected?.kind === kind) stroke(selected);
+      }
 
       dot(toX(0), toY(0), 4, '#FF6666');
       ctx.font = '600 12px Archivo, sans-serif';
       const labels = [[toX(0), toY(0)]];
       const marked = selected ? [selected, ...roads.filter(road => road !== selected)] : roads;
       for (const road of marked) {
-        if (showMarker(road)) continue;
         if (road.label === undefined && road !== selected) continue;
         const x = toX(road.x), y = toY(road.z);
         if (x < 0 || x > width || y < 0 || y > height) continue;
@@ -257,15 +299,6 @@
         ctx.restore();
       }
 
-      for (const road of progressRoads) {
-        if (!showMarker(road)) continue;
-        const x = toX(road.x), y = toY(road.z);
-        if (x < -7 || x > width + 7 || y < -7 || y > height + 7) continue;
-        const size = road === selected || road === hovered ? 5 : 4;
-        dot(x, y, size + 2, '#111111');
-        dot(x, y, size, colors[road.kind]);
-      }
-
       if (interactive) {
         ctx.textAlign = 'left';
         ctx.fillStyle = '#aaaaaa';
@@ -303,11 +336,9 @@
     const select = scope.querySelector('[data-map-feature]');
     const detail = scope.querySelector('.atlas-detail');
     const controls = scope.querySelector('.atlas-controls');
-    const progressLegend = scope.querySelector('.atlas-wip');
-    if (progressLegend && data.progress?.length) progressLegend.hidden = false;
     const sorted = [...roads].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
     sorted.forEach((road, index) => {
-      const name = road.progress ? `${road.name} · ${coords(road.x, road.z)}` : road.name;
+      const name = road.section ? `${road.name} · ${coords(road.x, road.z)}` : road.name;
       select.add(new Option(name, String(index)));
     });
 
@@ -319,7 +350,7 @@
       } else {
         const title = document.createElement('strong');
         title.textContent = road.name;
-        const fields = [road.progress ? 'Work in progress' : road.kind === 'paved' ? 'Paved' : road.kind === 'dug' ? 'Dug' : 'Landmark'];
+        const fields = [road.kind === 'paved' ? 'Paved' : road.kind === 'dug' ? 'Dug' : 'Landmark'];
         if (road.path) {
           let length = 0;
           for (let i = 1; i < road.path.length; i++) {
@@ -327,7 +358,7 @@
           }
           fields.push(`${coordinate(length)} blocks`);
           if (road.radius) fields.push(`Radius ${coordinate(road.radius)} blocks`);
-          if (!road.radius || road.progress) fields.push(`Start ${coords(...road.path[0])}`, `End ${coords(road.x, road.z)}`);
+          if (!road.radius || road.section) fields.push(`Start ${coords(...road.path[0])}`, `End ${coords(road.x, road.z)}`);
         } else fields.push(coords(road.x, road.z));
         detail.replaceChildren(title, ...fields.map(text => {
           const field = document.createElement('span');
@@ -357,7 +388,7 @@
     const boundedZoom = target => Math.min(Math.max(1, .5 / base), Math.max(.14, target));
 
     function focusRoad(road) {
-      if (road.progress) {
+      if (road.section) {
         const nextZoom = Math.min(width, height) * .62 / (base * road.length);
         moveTo(...road.midpoint, boundedZoom(nextZoom));
       } else if (road.radius) {
@@ -426,16 +457,9 @@
     }
     function hit(x, y) {
       const wx = worldX(x), wz = worldZ(y);
-      let marker, markerDistance = 8;
-      for (const road of progressRoads) {
-        if (!showMarker(road)) continue;
-        const d = Math.hypot(x - toX(road.x), y - toY(road.z));
-        if (d <= markerDistance) { marker = road; markerDistance = d; }
-      }
-      if (marker) return marker;
       let closest, best = 12 / scale();
       for (const road of roads) {
-        if (showMarker(road) || (!road.progress && road.radius * scale() < 2)) continue;
+        if (!road.section && road.radius * scale() < 2) continue;
         const d = road.path ? Math.min(...road.path.slice(1).map(([bx, bz], index) =>
           distance(wx, wz, ...road.path[index], bx, bz))) : Math.hypot(wx - road.x, wz - road.z);
         if (d <= best) { closest = road; best = d; }
@@ -569,9 +593,7 @@
           canvas.classList.remove('is-dragging');
           if (type === 'pointerup' && !dragged) {
             const { x, y } = local(event);
-            const road = hit(x, y);
-            if (showMarker(road)) focusRoad(road);
-            inspect(road);
+            inspect(hit(x, y));
           }
         }
       }, { signal });

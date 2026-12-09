@@ -63,10 +63,12 @@ test('map opens at /map and revalidates its HTML', async () => {
   const response = await fetch(origin + '/map', { redirect: 'manual' });
   assert.equal(response.status, 200);
   assert.match(response.headers.get('cache-control'), /no-cache/);
-  assert.match(await response.text(), /<title>Nether highway map/);
+  const page = await response.text();
+  assert.match(page, /<title>Nether highway map/);
+  assert.doesNotMatch(page, /\bWIP\b|Work in progress/i);
 });
 
-test('map zoom eases around the cursor, clips distant geometry, and returns to idle', () => {
+test('map draws paving above dug sections and keeps zoom and selection working', () => {
   class Element extends EventTarget {
     constructor() { super(); this.dataset = {}; this.classList = { remove() {} }; }
     append() {}
@@ -97,8 +99,8 @@ test('map zoom eases around the cursor, clips distant geometry, and returns to i
   let paints = 0, resize, now = 0, id = 0;
   const pending = new Map();
   const labels = new Set();
+  const roadStrokes = [];
   const dashedStrokes = [];
-  const dots = [];
   const paint = {
     dash: [],
     fillRect(x, y) { if (x === 0 && y === 0) paints++; },
@@ -109,10 +111,11 @@ test('map zoom eases around the cursor, clips distant geometry, and returns to i
     moveTo(x, y) { this.path.push([x, y]); },
     lineTo(x, y) { this.path.push([x, y]); },
     stroke() {
+      if (['#FFA500', '#9B30FF'].includes(this.strokeStyle)) {
+        roadStrokes.push({ points: this.path, color: this.strokeStyle, dash: [...this.dash] });
+      }
       if (this.dash.length) dashedStrokes.push({ points: this.path, offset: this.lineDashOffset, dash: [...this.dash] });
-    },
-    arc(x, y, radius) { this.circle = { x, y, radius }; },
-    fill() { dots.push({ ...this.circle, color: this.fillStyle }); }
+    }
   };
   canvas.getContext = () => new Proxy(paint, { get: (target, name) => target[name] ?? (() => {}) });
   const window = {};
@@ -141,19 +144,38 @@ test('map zoom eases around the cursor, clips distant geometry, and returns to i
   const controller = new AbortController();
   require('node:events').setMaxListeners(24, controller.signal);
   window.thmHighwayMap(canvas, {
-    axes: [['E', 100, 0, 30_000_000, 0]], rings: [], diamonds: [], points: [],
-    progress: [['diamond-3750000', 3, 0, 1197465, 1875000], ['diamond-3750000', 3, 0, 0, 500000]]
+    axes: [['E', 100, 0, 30_000_000, 0], ['W', -2_000_000, 0, -1_000_000, 0]],
+    rings: [[4_000_000, 0]], diamonds: [], points: [],
+    progress: [
+      ['diamond-3750000', 3, 0, 1197465, 1875000], ['diamond-3750000', 3, 0, 0, 500000],
+      ['ring-4000000', 0, 1, 2_000_000, 6_000_000],
+      ['ring-12000000', 0, 0, 0, 12_000_000],
+      ['ring-12000000', 0, 0, 3_000_000, 9_000_000],
+      ['ring-12000000', 0, 1, 3_000_000, 9_000_000]
+    ]
   }, controller.signal);
   resize([{ contentRect: { width: 500, height: 500 } }]);
   frameAt(0);
   assert.equal(canvas.width, 1000);
   assert.ok(labels.has('Overworld Border (3.75M)'));
   assert.ok(labels.has('Nether Border (30M)'));
-  const tips = dots.filter(dot => dot.color === '#FFA500' && dot.radius === 4);
-  assert.equal(tips.length, 2);
   const overviewScale = 500 * .42 / 30_000_000;
-  assert.deepEqual([tips[0].x, tips[0].y], [250 - 2552535 * overviewScale, 250 - 1197465 * overviewScale]);
-  assert.deepEqual([tips[1].x, tips[1].y], [250 - 3250000 * overviewScale, 250 - 500000 * overviewScale]);
+  for (const [x, z] of [[-2552535, -1197465], [-3250000, -500000]]) {
+    const stroke = roadStrokes.find(({ points, color }) =>
+      color === '#FFA500' && points.at(-1)[0] === 250 + x * overviewScale && points.at(-1)[1] === 250 + z * overviewScale);
+    assert.deepEqual(stroke?.dash, [6, 5], 'short dug sections render as dashed lines');
+  }
+  for (const [z, intervals] of [
+    [-4_000_000, [[-4_000_000, -2_000_000], [2_000_000, 4_000_000], [-2_000_000, 2_000_000]]],
+    [-12_000_000, [[-12_000_000, -9_000_000], [-3_000_000, 0], [-9_000_000, -3_000_000]]]
+  ]) {
+    const strokes = roadStrokes.filter(({ points }) => points.every(([, y]) => y === 250 + z * overviewScale));
+    assert.deepEqual(strokes.map(({ color }) => color), ['#FFA500', '#FFA500', '#9B30FF']);
+    assert.deepEqual(strokes.map(({ points }) => points.map(([x]) => x).sort((a, b) => a - b)),
+      intervals.map(interval => interval.map(x => 250 + x * overviewScale)));
+    assert.deepEqual(strokes.map(({ dash }) => dash), [[6, 5], [6, 5], []]);
+  }
+  assert.ok(!options.some(option => option.label === 'W dug extension'));
   wheel();
   frameAt(1);
   const anchor = position.textContent;
@@ -182,18 +204,25 @@ test('map zoom eases around the cursor, clips distant geometry, and returns to i
   assert.ok(points.every(([, y]) => y === 250));
   assert.ok(Math.abs(offset - 6) < .01);
 
-  const checkpoints = options.filter(option => option.label.includes('WIP'));
-  assert.equal(checkpoints.length, 2);
-  assert.notEqual(checkpoints[0].label, checkpoints[1].label);
-  select.value = checkpoints.find(option => option.label.endsWith('X -2,552,535 · Z -1,197,465')).value;
+  assert.ok(options.every(option => !/\bWIP\b|Work in progress/i.test(option.label)));
+  const diamondSections = options.filter(option => option.label.startsWith('Diamond highway'));
+  assert.equal(diamondSections.length, 2);
+  assert.notEqual(diamondSections[0].label, diamondSections[1].label);
+  select.value = diamondSections.find(option => option.label.endsWith('X -2,552,535 · Z -1,197,465')).value;
   select.dispatchEvent(new Event('change'));
-  dashedStrokes.length = 0;
+  roadStrokes.length = 0;
   frameAt(240);
-  const progress = dashedStrokes.find(stroke => stroke.dash[0] === 2 && stroke.dash[1] === 4);
-  assert.ok(progress, 'the selected checkpoint renders as a dotted segment');
-  const [[ax, ay], [bx, by]] = progress.points;
+  const selected = roadStrokes.findLast(stroke => stroke.color === '#FFA500');
+  assert.deepEqual(selected.dash, [6, 5]);
+  const [[ax, ay], [bx, by]] = selected.points;
   assert.ok(Math.hypot(bx - ax, by - ay) > 300);
+  assert.match(detail.textContent, /\bDug \d/);
   assert.match(detail.textContent, /Start X -1,875,000 · Z -1,875,000 End X -2,552,535 · Z -1,197,465/);
+
+  const paved = options.find(option => option.label.startsWith('Ring road · 4m · N'));
+  select.value = paved.value;
+  select.dispatchEvent(new Event('change'));
+  assert.match(detail.textContent, /Paved 4,000,000 blocks/);
 
   resize([{ contentRect: { width: 3840, height: 2160 } }]);
   assert.equal(canvas.width, 3840);
@@ -202,7 +231,7 @@ test('map zoom eases around the cursor, clips distant geometry, and returns to i
 });
 
 test('compression negotiates encodings and keeps all Vary fields', async () => {
-  const css = await fetch(origin + '/css/thm.css?v=31', { headers: { 'accept-encoding': 'gzip' } });
+  const css = await fetch(origin + '/css/thm.css?v=36', { headers: { 'accept-encoding': 'gzip' } });
   assert.equal(css.headers.get('content-encoding'), 'gzip');
   assert.match(css.headers.get('vary'), /Accept-Encoding/);
   assert.ok((await css.text()).startsWith('@font-face'));
