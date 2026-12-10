@@ -30,8 +30,9 @@ Each head has only the hashed pre-paint theme script;
   page cache with the actual document URL, never a remapped fragment destination.
 - Every URL in markup is root-relative. New profiles use the existing template.
   Keep canonical/Open Graph metadata and `public/sitemap.xml` synchronized.
-- Bump the shared `?v=` on every page and the asset version in `staticHeaders()`
-  when changing JS/CSS/fonts. Versioned assets cache for a year; HTML revalidates. Client HTML fetches use `no-cache` to avoid
+- Reference `/css`, `/js`, `/fonts` and `/codes/error.css` without `?v=`; `server.js`
+  stamps HTML and CSS with a version derived from those files' sizes and mtimes, and
+  `thm.js` reuses its own for lazy scripts. Never hardcode versions. Versioned assets cache for a year; HTML revalidates. Client HTML fetches use `no-cache` to avoid
   extended browser TTLs while retaining the bounded memory cache.
 - Images have dimensions and `decoding="async"`. Lazy-load below-fold images;
   the nav mark and main hero artwork are eager. Headings and text remain visible

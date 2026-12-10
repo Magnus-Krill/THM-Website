@@ -4,6 +4,8 @@
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const connection = navigator.connection;
   const backgroundColors = { dark: '#0d0b0c', light: '#f3efe8' };
+  // The server stamps thm.js with the shared asset version; lazy scripts reuse it.
+  const assetVersion = new URL(document.currentScript.src).search;
   const pages = new Map();
   const scripts = new Map();
   const pageLimit = 8;
@@ -202,7 +204,7 @@
     function loadMap() {
       loading ??= Promise.all([
         fetch('/api/highway-map', { cache: 'no-cache', signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]) }),
-        loadScript('/js/highway-map.js?v=39')
+        loadScript('/js/highway-map.js' + assetVersion)
       ]).then(([response]) => {
         if (!response.ok) throw new Error('Highway map unavailable');
         return response.json();
@@ -292,7 +294,7 @@
         observer.disconnect();
         try {
           await loadScript('/js/vendor/three-r128.min.js');
-          await loadScript('/js/skin.js?v=39');
+          await loadScript('/js/skin.js' + assetVersion);
           if (!signal.aborted && skin.isConnected) window.thmSkin(skin, signal);
         } catch {
           if (!signal.aborted) skin.closest('.plate')?.querySelector('.skin-hint')?.replaceChildren('Skin preview unavailable');

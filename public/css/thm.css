@@ -1,6 +1,6 @@
 @font-face {
   font-family: Archivo;
-  src: url('/fonts/archivo.woff2?v=19') format('woff2');
+  src: url('/fonts/archivo.woff2') format('woff2');
   font-weight: 400 800;
   font-display: swap;
 }

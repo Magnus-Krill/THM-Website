@@ -60,6 +60,45 @@ function staticHeaders(res, file) {
   }
 }
 
+// Pages and stylesheets reference assets unversioned; one version derived from the
+// asset files is stamped in when served, so changing CSS/JS/fonts busts every cache.
+const ASSET_FILES = ['css', 'js', 'fonts', 'codes/error.css'].map(name => path.join(PUBLIC_DIR, name));
+const ASSET_URL = /(["'(])(\/(?:css|js|fonts|codes)\/[\w./-]+\.(?:css|js|woff2))(?=["')])/g;
+function assetVersion() {
+  const hash = createHash('sha256');
+  for (const root of ASSET_FILES) {
+    const names = fs.statSync(root).isDirectory() ? fs.readdirSync(root, { recursive: true }).sort() : [''];
+    for (const name of names) {
+      const info = fs.statSync(path.join(root, name));
+      if (info.isFile()) hash.update(`${root}/${name}:${info.size}:${info.mtimeMs}\n`);
+    }
+  }
+  return hash.digest('base64url').slice(0, 10);
+}
+
+async function sendVersioned(res, file, status = 200) {
+  const text = await readFile(file, 'utf8');
+  res.status(status).type(path.extname(file)).send(text.replace(ASSET_URL, `$1$2?v=${assetVersion()}`));
+}
+
+app.use(async (req, res, next) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+  let rel;
+  try { rel = decodeURIComponent(req.path); } catch { return next(); }
+  if (rel.endsWith('/')) rel += 'index.html';
+  if (!/\.(?:html|css)$/.test(rel) || rel.split('/').some(part => part.startsWith('.'))) return next();
+  const file = path.join(PUBLIC_DIR, rel);
+  if (!file.startsWith(PUBLIC_DIR + path.sep)) return next();
+  try {
+    staticHeaders(res, file);
+    await sendVersioned(res, file);
+  } catch {
+    res.removeHeader('Cache-Control');
+    res.removeHeader('Cloudflare-CDN-Cache-Control');
+    next();
+  }
+});
+
 app.get(['/players/Leon_170709', '/players/Leon_170709/', '/players/Leon_170709/index.html'], (_req, res) => {
   res.set('Cache-Control', 'public, max-age=3600');
   res.redirect(301, '/players/MagnusKrill/');
@@ -225,7 +264,7 @@ app.get('/api/highway-totals', async (_req, res) => {
 app.get('/map', (_req, res, next) => {
   const file = path.join(PUBLIC_DIR, 'map', 'index.html');
   staticHeaders(res, file);
-  res.sendFile(file, error => { if (error) next(error); });
+  sendVersioned(res, file).catch(next);
 });
 
 // Cape index for THM-Addons — its CapeManager GETs this and expects
@@ -252,12 +291,8 @@ function sendErrorPage(res, status) {
   res.set('Cache-Control', 'no-store');
   res.set('Cloudflare-CDN-Cache-Control', 'no-store');
 
-  const file = path.join(PUBLIC_DIR, 'codes', `${status}.html`);
-
-  res.status(status).sendFile(file, (err) => {
-    if (err && !res.headersSent) {
-      res.status(status).type('text').send(`${status} Error`);
-    }
+  sendVersioned(res, path.join(PUBLIC_DIR, 'codes', `${status}.html`), status).catch(() => {
+    if (!res.headersSent) res.status(status).type('text').send(`${status} Error`);
   });
 }
 

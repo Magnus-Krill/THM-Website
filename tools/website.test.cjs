@@ -19,8 +19,11 @@ test('pages revalidate, versioned assets cache, and live data stays fresh', asyn
   assert.equal(page.status, 200);
   assert.match(page.headers.get('cache-control'), /no-cache, max-age=0/);
   assert.match(page.headers.get('cloudflare-cdn-cache-control'), /max-age=300/);
-  const css = await fetch(origin + '/css/thm.css?v=39');
+  const version = (await page.text()).match(/\/css\/thm\.css\?v=([\w-]+)"/)?.[1];
+  assert.ok(version, 'pages carry the server asset version');
+  const css = await fetch(origin + '/css/thm.css?v=1');
   assert.match(css.headers.get('cache-control'), /immutable/);
+  assert.ok((await css.text()).includes(`/fonts/archivo.woff2?v=${version}'`), 'stylesheets share the page version');
   const unversioned = await fetch(origin + '/css/thm.css');
   assert.doesNotMatch(unversioned.headers.get('cache-control'), /immutable/);
   const stats = await fetch(origin + '/api/stats');
@@ -239,7 +242,7 @@ test('map draws paving above dug sections and keeps zoom and selection working',
 });
 
 test('compression negotiates encodings and keeps all Vary fields', async () => {
-  const css = await fetch(origin + '/css/thm.css?v=39', { headers: { 'accept-encoding': 'gzip' } });
+  const css = await fetch(origin + '/css/thm.css?v=1', { headers: { 'accept-encoding': 'gzip' } });
   assert.equal(css.headers.get('content-encoding'), 'gzip');
   assert.match(css.headers.get('vary'), /Accept-Encoding/);
   assert.ok((await css.text()).startsWith('@font-face'));
@@ -439,7 +442,7 @@ test('moved homepage bookmarks cannot seed their destination cache with homepage
   const cacheScript = source.slice(0, source.lastIndexOf('  initShell();')) + '\n  window.readPage = pageHtml;\n})();';
   for (const [hash, route] of [['#roster', '/players/'], ['#network', '/network/'], ['#log', '/about/']]) {
     const requests = [];
-    const context = { window: {}, document: { documentElement: { outerHTML: 'Home document' } },
+    const context = { window: {}, document: { currentScript: { src: 'https://highwaymen.cc/js/thm.js?v=t' }, documentElement: { outerHTML: 'Home document' } },
       location: { href: 'https://highwaymen.cc/' + hash, origin: 'https://highwaymen.cc' }, navigator: {}, URL, AbortSignal,
       matchMedia: () => ({ matches: false }), fetch: async (url, options) => {
         requests.push({ url, cache: options.cache });
