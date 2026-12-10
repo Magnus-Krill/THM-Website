@@ -3,7 +3,7 @@
 const { publicHighwayLoopProgress } = require('../../kitbot/helpers/highwayGeometry.cjs');
 
 const directions = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
-const axisNames = new Set(directions.flatMap(name => [name, 'dug' + name]));
+const axisNames = new Set(directions.flatMap(name => [name, 'dug' + name, 'back' + name]));
 
 function publicNetherMap({ nether = {} }, segments = []) {
   function coordinates(entry) {
@@ -21,6 +21,13 @@ function publicNetherMap({ nether = {} }, segments = []) {
     axes.push([name, ...paved, ...(dug || [])]);
   }
 
+  // [axis, x, z]: paving started at the border, drawn from 30M to its home.
+  const back = [];
+  for (const name of directions) {
+    const point = nether['back' + name]?.onMap === true && coordinates(nether['back' + name]);
+    if (point) back.push([name, ...point]);
+  }
+
   function loops(roads) {
     return (roads ?? []).filter(road => road?.onMap !== false && Number.isSafeInteger(road?.radius) && road.radius > 0)
       .map(({ radius, paved }) => [radius, paved === true ? 1 : 0]);
@@ -34,7 +41,8 @@ function publicNetherMap({ nether = {} }, segments = []) {
   }
 
   const progress = publicHighwayLoopProgress(nether, segments);
-  return { axes, rings: loops(nether.ringRoads), diamonds: loops(nether.diamondHighways), points, ...(progress.length ? { progress } : {}) };
+  return { axes, rings: loops(nether.ringRoads), diamonds: loops(nether.diamondHighways), points,
+    ...(progress.length ? { progress } : {}), ...(back.length ? { back } : {}) };
 }
 
 module.exports = { publicNetherMap };

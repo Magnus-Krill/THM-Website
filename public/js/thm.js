@@ -202,7 +202,7 @@
     function loadMap() {
       loading ??= Promise.all([
         fetch('/api/highway-map', { cache: 'no-cache', signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]) }),
-        loadScript('/js/highway-map.js?v=36')
+        loadScript('/js/highway-map.js?v=39')
       ]).then(([response]) => {
         if (!response.ok) throw new Error('Highway map unavailable');
         return response.json();
@@ -292,7 +292,7 @@
         observer.disconnect();
         try {
           await loadScript('/js/vendor/three-r128.min.js');
-          await loadScript('/js/skin.js?v=36');
+          await loadScript('/js/skin.js?v=39');
           if (!signal.aborted && skin.isConnected) window.thmSkin(skin, signal);
         } catch {
           if (!signal.aborted) skin.closest('.plate')?.querySelector('.skin-hint')?.replaceChildren('Skin preview unavailable');
@@ -302,11 +302,10 @@
   }
 
   function onScroll() {
+    // Read the rail before toggling the nav class, so the style change does not force a reflow.
+    const bounds = rail && !motion.matches ? rail.getBoundingClientRect() : null;
     document.querySelector('.nav')?.classList.toggle('scrolled', scrollY > 24);
-    if (rail && !motion.matches) {
-      const bounds = rail.getBoundingClientRect();
-      if (bounds.bottom > 0 && bounds.top < innerHeight && bounds.height > 0) rail.style.setProperty('--fill', Math.min(1, Math.max(0, (innerHeight * .6 - bounds.top) / bounds.height)).toFixed(3));
-    }
+    if (bounds && bounds.bottom > 0 && bounds.top < innerHeight && bounds.height > 0) rail.style.setProperty('--fill', Math.min(1, Math.max(0, (innerHeight * .6 - bounds.top) / bounds.height)).toFixed(3));
   }
 
   function initPage() {

@@ -19,7 +19,7 @@ test('pages revalidate, versioned assets cache, and live data stays fresh', asyn
   assert.equal(page.status, 200);
   assert.match(page.headers.get('cache-control'), /no-cache, max-age=0/);
   assert.match(page.headers.get('cloudflare-cdn-cache-control'), /max-age=300/);
-  const css = await fetch(origin + '/css/thm.css?v=36');
+  const css = await fetch(origin + '/css/thm.css?v=39');
   assert.match(css.headers.get('cache-control'), /immutable/);
   const unversioned = await fetch(origin + '/css/thm.css');
   assert.doesNotMatch(unversioned.headers.get('cache-control'), /immutable/);
@@ -42,6 +42,8 @@ test('highway map includes only public Nether geometry', () => {
       hidden: entry(12, 34, false),
       unlisted: entry(41, 72),
       landmark: entry(23, 45, true),
+      backS: entry(0, 29_000_000, true),
+      backNE: entry(1, 1, false),
       ringRoads: [{ radius: 25, paved: true }, { radius: 200, paved: true, onMap: false }],
       diamondHighways: [{ radius: 100, paved: false }]
     },
@@ -56,7 +58,8 @@ test('highway map includes only public Nether geometry', () => {
     { route: 'diamond-1000', side: 0, paved: false, from: 20, to: 2000 }
   ]);
   assert.deepEqual(map, { axes: [['N', 0, -500], ['E', 500, 0, 800, 0]], rings: [[25, 1]], diamonds: [[100, 0]], points: [['landmark', 23, 45]],
-    progress: [['ring-1000', 1, 0, 10, 100], ['diamond-100', 0, 1, 20, 90]] });
+    progress: [['ring-1000', 1, 0, 10, 100], ['diamond-100', 0, 1, 20, 90]],
+    back: [['S', 0, 29_000_000]] });
 });
 
 test('map opens at /map and revalidates its HTML', async () => {
@@ -146,6 +149,7 @@ test('map draws paving above dug sections and keeps zoom and selection working',
   window.thmHighwayMap(canvas, {
     axes: [['E', 100, 0, 30_000_000, 0], ['W', -2_000_000, 0, -1_000_000, 0]],
     rings: [[4_000_000, 0]], diamonds: [], points: [],
+    back: [['N', 0, -29_000_000]],
     progress: [
       ['diamond-3750000', 3, 0, 1197465, 1875000], ['diamond-3750000', 3, 0, 0, 500000],
       ['ring-4000000', 0, 1, 2_000_000, 6_000_000],
@@ -160,6 +164,10 @@ test('map draws paving above dug sections and keeps zoom and selection working',
   assert.ok(labels.has('Overworld Border (3.75M)'));
   assert.ok(labels.has('Nether Border (30M)'));
   const overviewScale = 500 * .42 / 30_000_000;
+  const at = (x, z) => [250 + x * overviewScale, 250 + z * overviewScale];
+  assert.ok(roadStrokes.some(stroke => stroke.color === '#9B30FF'
+    && String(stroke.points[0]) === String(at(0, -30_000_000)) && String(stroke.points.at(-1)) === String(at(0, -29_000_000))),
+    'border-started paving runs inward from the border');
   for (const [x, z] of [[-2552535, -1197465], [-3250000, -500000]]) {
     const stroke = roadStrokes.find(({ points, color }) =>
       color === '#FFA500' && points.at(-1)[0] === 250 + x * overviewScale && points.at(-1)[1] === 250 + z * overviewScale);
@@ -231,7 +239,7 @@ test('map draws paving above dug sections and keeps zoom and selection working',
 });
 
 test('compression negotiates encodings and keeps all Vary fields', async () => {
-  const css = await fetch(origin + '/css/thm.css?v=36', { headers: { 'accept-encoding': 'gzip' } });
+  const css = await fetch(origin + '/css/thm.css?v=39', { headers: { 'accept-encoding': 'gzip' } });
   assert.equal(css.headers.get('content-encoding'), 'gzip');
   assert.match(css.headers.get('vary'), /Accept-Encoding/);
   assert.ok((await css.text()).startsWith('@font-face'));

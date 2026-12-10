@@ -48,7 +48,7 @@ app.use((_req, res, next) => {
 function staticHeaders(res, file) {
   if (/\.(?:css|js|woff2)$/.test(file)) {
     const version = new URL(res.req.originalUrl, SITE_ORIGIN).searchParams.get('v');
-    res.set('Cache-Control', version === '36' ? 'public, max-age=31536000, immutable' : 'public, max-age=3600');
+    res.set('Cache-Control', version ? 'public, max-age=31536000, immutable' : 'public, max-age=3600');
   } else if (/\.html$/.test(file)) {
     res.set('Cache-Control', 'public, no-cache, max-age=0, must-revalidate');
     res.set('Cloudflare-CDN-Cache-Control', 'public, max-age=300, stale-while-revalidate=60');
@@ -56,7 +56,7 @@ function staticHeaders(res, file) {
     res.set('Cache-Control', 'public, max-age=60, must-revalidate');
     res.set('Cloudflare-CDN-Cache-Control', 'public, max-age=60');
   } else {
-    res.set('Cache-Control', 'public, max-age=3600, stale-while-revalidate=60');
+    res.set('Cache-Control', 'public, max-age=604800, stale-while-revalidate=86400');
   }
 }
 
