@@ -47,6 +47,7 @@ test('highway map includes only public Nether geometry', () => {
       landmark: entry(23, 45, true),
       backS: entry(0, 29_000_000, true),
       backNE: entry(1, 1, false),
+      backdugS: entry(0, 28_000_000, true),
       ringRoads: [{ radius: 25, paved: true }, { radius: 200, paved: true, onMap: false }],
       diamondHighways: [{ radius: 100, paved: false }]
     },
@@ -62,7 +63,7 @@ test('highway map includes only public Nether geometry', () => {
   ]);
   assert.deepEqual(map, { axes: [['N', 0, -500], ['E', 500, 0, 800, 0]], rings: [[25, 1]], diamonds: [[100, 0]], points: [['landmark', 23, 45]],
     progress: [['ring-1000', 1, 0, 10, 100], ['diamond-100', 0, 1, 20, 90]],
-    back: [['S', 0, 29_000_000]] });
+    back: [['S', 0, 29_000_000]], backDug: [['S', 0, 28_000_000]] });
 });
 
 test('map opens at /map and revalidates its HTML', async () => {

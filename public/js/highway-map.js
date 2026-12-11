@@ -18,7 +18,7 @@
     { radius: worldLimit, name: 'Nether Border (30M)', path: square(worldLimit), dash: solid }
   ];
 
-  function features({ axes, rings, diamonds, points, progress = [], back = [] }) {
+  function features({ axes, rings, diamonds, points, progress = [], back = [], backDug = [] }) {
     const paving = new Map();
     for (const [route, side, paved, from, to] of progress) {
       if (!paved) continue;
@@ -89,11 +89,11 @@
         if (!extendsPastPaving) return [paved];
         return [paved, { name: `${name} dug extension`, label: name, x: dx, z: dz, kind: 'dug', path: [[x, z], [dx, dz]] }];
       }),
-      ...back.map(([name, x, z]) => {
+      ...[[back, 'paved', 'highway'], [backDug, 'dug', 'dug highway']].flatMap(([homes, kind, title]) => homes.map(([name, x, z]) => {
         const dx = Number(name.includes('E')) - Number(name.includes('W'));
         const dz = Number(name.includes('S')) - Number(name.includes('N'));
-        return { name: `${name} highway from border`, label: name, x, z, kind: 'paved', path: [[dx * worldLimit, dz * worldLimit], [x, z]] };
-      }),
+        return { name: `${name} ${title} from border`, label: name, x, z, kind, path: [[dx * worldLimit, dz * worldLimit], [x, z]] };
+      })),
       ...points.map(([name, x, z]) => ({ name, label: name, x, z, kind: 'landmark' }))
     ].sort((a, b) => Number(a.kind === 'paved') - Number(b.kind === 'paved'));
   }
